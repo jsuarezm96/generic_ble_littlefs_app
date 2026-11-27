@@ -1,0 +1,170 @@
+{
+  "$schema": "./device.schema.json",
+  "configVersion": 1,
+  "name": "Sensor LittleFS (BLE-FS v1)",
+
+  "scan": {
+    "namePrefixes": ["BleFs-"],
+    "serviceUuids": ["f5000001-0b1e-4f5a-9c3d-1a2b3c4d5e6f"],
+    "manufacturerIds": [],
+    "minRssi": -100,
+    "durationMs": 20000,
+    "forgetAfterMs": 10000,
+    "allowShowAll": true
+  },
+
+  "connection": {
+    "mtu": 247,
+    "connectTimeoutMs": 10000,
+    "commandTimeoutMs": 8000,
+    "handshakeRetries": 3,
+    "handshakeTimeoutMs": 2500,
+    "reconnectWindowMs": 20000,
+    "reconnectRetryMs": 2000
+  },
+
+  "gatt": {
+    "service": "f5000001-0b1e-4f5a-9c3d-1a2b3c4d5e6f",
+    "control": { "uuid": "f5000002-0b1e-4f5a-9c3d-1a2b3c4d5e6f", "write": "withResponse" },
+    "response": { "uuid": "f5000003-0b1e-4f5a-9c3d-1a2b3c4d5e6f" },
+    "data": { "uuid": "f5000004-0b1e-4f5a-9c3d-1a2b3c4d5e6f" }
+  },
+
+  "byteOrder": "little",
+
+  "fs": {
+    "root": "/",
+    "separator": "/",
+    "maxPathLength": 64,
+    "entryTypes": { "file": 1, "dir": 2 },
+    "integrity": "crc32",
+    "readSupportsOffset": true
+  },
+
+  "messages": {
+    "result": [
+      { "type": "u8", "value": "0x8E" },
+      { "name": "command", "type": "u8" },
+      { "name": "status", "type": "i16" }
+    ],
+    "error": [
+      { "type": "u8", "value": "0x8F" },
+      { "name": "command", "type": "u8" },
+      { "name": "code", "type": "i16" }
+    ]
+  },
+
+  "operations": {
+    "info": {
+      "request": [{ "type": "u8", "value": "0x01" }],
+      "reply": [
+        { "type": "u8", "value": "0x81" },
+        { "name": "protocolVersion", "type": "u8" },
+        { "name": "totalBytes", "type": "u32" },
+        { "name": "usedBytes", "type": "u32" },
+        { "name": "label", "type": "string", "length": "u8" }
+      ]
+    },
+
+    "list": {
+      "request": [
+        { "type": "u8", "value": "0x02" },
+        { "name": "path", "type": "string", "length": "u8" }
+      ],
+      "item": [
+        { "type": "u8", "value": "0x82" },
+        { "name": "type", "type": "u8" },
+        { "name": "size", "type": "u32" },
+        { "name": "name", "type": "string", "length": "u8" }
+      ],
+      "end": [
+        { "type": "u8", "value": "0x83" },
+        { "name": "count", "type": "u16" }
+      ]
+    },
+
+    "read": {
+      "request": [
+        { "type": "u8", "value": "0x03" },
+        { "name": "offset", "type": "u32" },
+        { "name": "path", "type": "string", "length": "u8" }
+      ],
+      "start": [
+        { "type": "u8", "value": "0x84" },
+        { "name": "size", "type": "u32" },
+        { "name": "offset", "type": "u32" }
+      ],
+      "end": [
+        { "type": "u8", "value": "0x85" },
+        { "name": "size", "type": "u32" },
+        { "name": "crc32", "type": "u32" }
+      ]
+    },
+
+    "cancel": {
+      "request": [{ "type": "u8", "value": "0x04" }]
+    },
+
+    "delete": {
+      "request": [
+        { "type": "u8", "value": "0x05" },
+        { "name": "path", "type": "string", "length": "u8" }
+      ]
+    },
+
+    "mkdir": {
+      "request": [
+        { "type": "u8", "value": "0x06" },
+        { "name": "path", "type": "string", "length": "u8" }
+      ]
+    },
+
+    "rename": {
+      "request": [
+        { "type": "u8", "value": "0x07" },
+        { "name": "from", "type": "string", "length": "u8" },
+        { "name": "to", "type": "string", "length": "u8" }
+      ]
+    },
+
+    "write": {
+      "start": [
+        { "type": "u8", "value": "0x08" },
+        { "name": "size", "type": "u32" },
+        { "name": "path", "type": "string", "length": "u8" }
+      ],
+      "chunk": [
+        { "type": "u8", "value": "0x09" },
+        { "name": "offset", "type": "u32" },
+        { "name": "data", "type": "bytes", "length": "rest" }
+      ],
+      "end": [
+        { "type": "u8", "value": "0x0A" },
+        { "name": "crc32", "type": "u32" }
+      ],
+      "ackEveryChunks": 0
+    }
+  },
+
+  "events": {
+    "changed": [
+      { "type": "u8", "value": "0x86" },
+      { "name": "changes", "type": "u32" }
+    ]
+  },
+
+  "errors": {
+    "-2": "El archivo o la carpeta no existe.",
+    "-5": "Error de lectura/escritura en la flash.",
+    "-12": "El sensor no tiene memoria suficiente.",
+    "-13": "El sensor no permite esta operación.",
+    "-16": "El sensor está ocupado.",
+    "-17": "Ya existe un archivo o carpeta con ese nombre.",
+    "-22": "Orden no válida para el sensor.",
+    "-28": "No queda espacio en la flash.",
+    "-39": "La carpeta no está vacía.",
+    "-36": "La ruta es demasiado larga.",
+    "-134": "El sensor no admite esta orden.",
+    "-140": "Operación cancelada."
+  }
+}

@@ -1,0 +1,153 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Configuración de BLE File Manager",
+  "description": "Ayuda del editor (autocompletado). La validación de verdad la hace src/core/config.ts (npm run check-config).",
+  "type": "object",
+  "required": ["configVersion", "gatt", "operations"],
+  "definitions": {
+    "number": {
+      "description": "Número o texto hexadecimal (\"0x1F\").",
+      "oneOf": [{ "type": "integer" }, { "type": "string", "pattern": "^-?(0x[0-9a-fA-F]+|[0-9]+)$" }]
+    },
+    "uuid": {
+      "type": "string",
+      "description": "UUID de 128 bits o corto de 16/32 bits (\"180D\").",
+      "pattern": "^([0-9a-fA-F]{4}|[0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+    },
+    "field": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "name": { "type": "string", "description": "Nombre del campo. Algunos tienen significado: path, offset, size, crc32, data, name, type, status, code, command, from, to, totalBytes, usedBytes." },
+        "type": { "enum": ["u8", "u16", "u32", "i8", "i16", "i32", "string", "bytes"] },
+        "value": { "$ref": "#/definitions/number", "description": "Constante: se escribe tal cual y al leer tiene que coincidir." },
+        "length": {
+          "description": "Solo string/bytes: prefijo u8/u16, terminado en 0 (zero), hasta el final (rest) o número fijo de bytes.",
+          "oneOf": [{ "enum": ["u8", "u16", "zero", "rest"] }, { "type": "integer", "minimum": 1 }]
+        }
+      },
+      "additionalProperties": false
+    },
+    "message": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/field" } },
+    "simpleOp": {
+      "type": "object",
+      "required": ["request"],
+      "properties": { "request": { "$ref": "#/definitions/message" }, "reply": { "$ref": "#/definitions/message" } },
+      "additionalProperties": false
+    }
+  },
+  "properties": {
+    "$schema": { "type": "string" },
+    "configVersion": { "const": 1 },
+    "name": { "type": "string" },
+    "scan": {
+      "type": "object",
+      "properties": {
+        "namePrefixes": { "type": "array", "items": { "type": "string" } },
+        "serviceUuids": { "type": "array", "items": { "$ref": "#/definitions/uuid" } },
+        "manufacturerIds": { "type": "array", "items": { "$ref": "#/definitions/number" } },
+        "minRssi": { "type": "integer", "maximum": 0 },
+        "durationMs": { "type": "integer", "minimum": 0 },
+        "forgetAfterMs": { "type": "integer", "minimum": 1000 },
+        "allowShowAll": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "connection": {
+      "type": "object",
+      "properties": {
+        "mtu": { "type": "integer", "minimum": 23, "maximum": 517 },
+        "connectTimeoutMs": { "type": "integer" },
+        "commandTimeoutMs": { "type": "integer" },
+        "handshakeRetries": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "handshakeTimeoutMs": { "type": "integer" },
+        "reconnectWindowMs": { "type": "integer", "minimum": 0 },
+        "reconnectRetryMs": { "type": "integer" }
+      },
+      "additionalProperties": false
+    },
+    "gatt": {
+      "type": "object",
+      "required": ["service", "control", "response"],
+      "properties": {
+        "service": { "$ref": "#/definitions/uuid" },
+        "control": {
+          "type": "object",
+          "required": ["uuid"],
+          "properties": { "uuid": { "$ref": "#/definitions/uuid" }, "write": { "enum": ["withResponse", "withoutResponse"] } }
+        },
+        "response": { "type": "object", "required": ["uuid"], "properties": { "uuid": { "$ref": "#/definitions/uuid" } } },
+        "data": { "type": "object", "required": ["uuid"], "properties": { "uuid": { "$ref": "#/definitions/uuid" } } }
+      }
+    },
+    "byteOrder": { "enum": ["little", "big"] },
+    "fs": {
+      "type": "object",
+      "properties": {
+        "root": { "type": "string" },
+        "separator": { "type": "string" },
+        "maxPathLength": { "type": "integer" },
+        "entryTypes": { "type": "object", "properties": { "file": { "$ref": "#/definitions/number" }, "dir": { "$ref": "#/definitions/number" } } },
+        "integrity": { "enum": ["crc32", "none"] },
+        "readSupportsOffset": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "messages": {
+      "type": "object",
+      "properties": { "result": { "$ref": "#/definitions/message" }, "error": { "$ref": "#/definitions/message" } },
+      "additionalProperties": false
+    },
+    "operations": {
+      "type": "object",
+      "required": ["list"],
+      "properties": {
+        "info": {
+          "type": "object",
+          "required": ["request", "reply"],
+          "properties": { "request": { "$ref": "#/definitions/message" }, "reply": { "$ref": "#/definitions/message" } }
+        },
+        "list": {
+          "type": "object",
+          "required": ["request", "item", "end"],
+          "properties": {
+            "request": { "$ref": "#/definitions/message" },
+            "item": { "$ref": "#/definitions/message" },
+            "end": { "$ref": "#/definitions/message" }
+          }
+        },
+        "read": {
+          "type": "object",
+          "required": ["request", "start", "end"],
+          "properties": {
+            "request": { "$ref": "#/definitions/message" },
+            "start": { "$ref": "#/definitions/message" },
+            "end": { "$ref": "#/definitions/message" },
+            "chunk": { "$ref": "#/definitions/message" }
+          }
+        },
+        "cancel": { "type": "object", "required": ["request"], "properties": { "request": { "$ref": "#/definitions/message" } } },
+        "delete": { "$ref": "#/definitions/simpleOp" },
+        "mkdir": { "$ref": "#/definitions/simpleOp" },
+        "rename": { "$ref": "#/definitions/simpleOp" },
+        "write": {
+          "type": "object",
+          "required": ["start", "chunk", "end"],
+          "properties": {
+            "start": { "$ref": "#/definitions/message" },
+            "chunk": { "$ref": "#/definitions/message" },
+            "end": { "$ref": "#/definitions/message" },
+            "ackEveryChunks": { "type": "integer", "minimum": 0 }
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "events": {
+      "type": "object",
+      "properties": { "changed": { "$ref": "#/definitions/message" } },
+      "additionalProperties": false
+    },
+    "errors": { "type": "object", "additionalProperties": { "type": "string" } }
+  }
+}
